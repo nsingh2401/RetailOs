@@ -109,6 +109,8 @@ async function seedIndustryConfigs() {
                     options: ['Tablet', 'Capsule', 'Syrup',
                         'Injection', 'Cream', 'Ointment',
                         'Drops', 'Inhaler', 'Gel'] },
+                { name: 'fssai_no', label: 'FSSAI License No',
+                    type: 'text', required: false },
             ],
             specialFields: [
                 { name: 'schedule_h',
@@ -235,6 +237,8 @@ async function seedIndustryConfigs() {
                 { name: 'flavour', label: 'Flavour / Variant',
                     type: 'text', required: false,
                     placeholder: 'e.g. Chocolate, Vanilla' },
+                { name: 'fssai_no', label: 'FSSAI License No',
+                    type: 'text', required: false },
             ],
             specialFields: [
                 { name: 'made_today',
@@ -592,6 +596,8 @@ async function seedIndustryConfigs() {
                 { name: 'origin', label: 'Origin / Estate',
                     type: 'text', required: false,
                     placeholder: 'e.g. Darjeeling First Flush' },
+                { name: 'fssai_no', label: 'FSSAI License No',
+                    type: 'text', required: false },
             ],
             specialFields: [],
             dataVersion: 1,
@@ -632,7 +638,10 @@ async function seedIndustryConfigs() {
             allowedPricingTypes: ['FIXED', 'MRP'],
             defaultUnit: 'PCS',
             allowedUnits: ['PCS', 'PACK', 'BOX', 'DOZEN'],
-            variantAttributes: [],
+            variantAttributes: [
+                { name: 'fssai_no', label: 'FSSAI License No',
+                    type: 'text', required: false },
+            ],
             specialFields: [],
             dataVersion: 1,
         },
@@ -681,15 +690,42 @@ async function seedIndustryConfigs() {
             dataVersion: 1,
         },
     ];
+    let changed = 0;
     for (const cfg of configs) {
+        const existing = await prisma.masterIndustryConfig.findUnique({
+            where: { industryType: cfg.industryType },
+        });
+        // jsonb reorders object keys, so compare with sorted keys
+        const differs = !existing || Object.keys(cfg).some((k) => stableJson(existing[k]) !== stableJson(cfg[k]));
+        if (differs)
+            changed++;
         await prisma.masterIndustryConfig.upsert({
             where: { industryType: cfg.industryType },
             create: cfg,
             update: cfg,
         });
-        console.log(`  ✓ ${cfg.industryType}`);
+        console.log(`  ✓ ${cfg.industryType}${differs ? ' (changed)' : ''}`);
     }
     console.log('✓ master_industry_config seeded (21 rows)');
+    // Installed apps only re-sync when master_data_version changes.
+    if (changed > 0)
+        await bumpMasterDataVersion();
+}
+function stableJson(v) {
+    return JSON.stringify(v, (_k, val) => val && typeof val === 'object' && !Array.isArray(val)
+        ? Object.fromEntries(Object.entries(val).sort(([a], [b]) => a.localeCompare(b)))
+        : val);
+}
+// Raises master_data_version by 1 (never below 2) so every client re-syncs.
+async function bumpMasterDataVersion() {
+    const row = await prisma.appConfig.findUnique({ where: { key: 'master_data_version' } });
+    const next = String(Math.max(Number(row?.value) || 1, 2) + 1);
+    await prisma.appConfig.upsert({
+        where: { key: 'master_data_version' },
+        update: { value: next },
+        create: { key: 'master_data_version', value: next },
+    });
+    console.log(`✓ master_data_version bumped to ${next}`);
 }
 // ─────────────────────────────────────────────────
 // SECTION 3 — master_categories
@@ -1517,13 +1553,17 @@ async function seedCurrencies() {
         });
     }
     console.log(`✓ currencies seeded (${currencies.length} rows)`);
-    // Bump master_data_version so all clients re-sync and receive currencies
-    await prisma.appConfig.upsert({
-        where: { key: 'master_data_version' },
-        update: { value: '2' },
-        create: { key: 'master_data_version', value: '2' },
-    });
-    console.log('✓ master_data_version bumped to 2');
+    // Make sure master_data_version is at least 2 so clients receive currencies.
+    // Never lowers it: a higher value from an industry-config change stays.
+    const versionRow = await prisma.appConfig.findUnique({ where: { key: 'master_data_version' } });
+    if ((Number(versionRow?.value) || 1) < 2) {
+        await prisma.appConfig.upsert({
+            where: { key: 'master_data_version' },
+            update: { value: '2' },
+            create: { key: 'master_data_version', value: '2' },
+        });
+        console.log('✓ master_data_version bumped to 2');
+    }
 }
 // ─────────────────────────────────────────────────
 // SECTION 6 — Main
