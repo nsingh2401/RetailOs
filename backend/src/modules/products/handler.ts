@@ -239,12 +239,13 @@ export async function searchProducts(
     const [variantRows, productRows] = await Promise.all([
       prisma.productVariant.findMany({
         where:  { productId: { in: productIds }, storeId, isActive: true },
-        select: { variantId: true, productId: true, variantAttributes: true },
+        select: { variantId: true, productId: true, variantAttributes: true, priceOverride: true },
       }),
       prisma.product.findMany({
         where:  { productId: { in: productIds } },
         select: {
           productId: true, pricingType: true, taxRuleId: true,
+          hsnCode: true, unitOfMeasure: true, sellingPrice: true, mrp: true,
           taxRule: { select: { totalRate: true } },
         },
       }),
@@ -325,6 +326,11 @@ export async function searchProducts(
         ...p,
         variantId:         variant?.variantId         ?? null,
         variantAttributes: variant?.variantAttributes ?? null,
+        // DB is the source of truth; the search index can lag behind price/HSN/unit edits
+        hsnCode:           pd?.hsnCode       ?? p.hsnCode ?? null,
+        unitOfMeasure:     pd?.unitOfMeasure ?? p.unitOfMeasure ?? 'PCS',
+        mrp:               pd?.mrp != null ? Number(pd.mrp) : (p.mrp ?? null),
+        sellingPrice:      Number(variant?.priceOverride ?? pd?.sellingPrice ?? p.sellingPrice ?? 0),
         pricingType:       pd?.pricingType  ?? 'FIXED',
         taxRuleId:         pd?.taxRuleId    ?? null,
         taxRate:           pd?.taxRule ? Number(pd.taxRule.totalRate) : null,

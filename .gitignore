@@ -53,3 +53,7 @@ desktop.ini
 !backend/uploads/.gitkeep
 !backend/scripts/ai/requirements_moondream.txt
 !backend/scripts/training/train_yolov8.ipynb
+backend/scripts/training/yolo_env/
+backend/scripts/ai/moondream2_model/
+backend/scripts/ai/backend/
+__pycache__/

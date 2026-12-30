@@ -4,6 +4,7 @@ import { connectRedis } from './lib/redis';
 import { ensureCollections } from './lib/typesense';
 import { scheduleGoldRateFetch } from './jobs/goldRateWorker';
 import './jobs/batchExpiryWorker';
+import { startBillScanWorker } from './modules/inventory/billScan';
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 
@@ -16,6 +17,7 @@ async function start() {
     await app.listen({ port: PORT, host: '0.0.0.0' });
     app.log.info(`Server running on port ${PORT}`);
     scheduleGoldRateFetch();
+    startBillScanWorker();
   } catch (err) {
     app.log.error(err);
     process.exit(1);

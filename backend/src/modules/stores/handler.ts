@@ -161,7 +161,8 @@ export async function changeIndustryType(
     'ELECTRONICS', 'HARDWARE', 'OPTICAL',
     'KITCHENWARE', 'STATIONERY', 'TOYS', 'GIFT',
     'BAKERY', 'PAINT', 'FURNITURE', 'JEWELRY',
-    'BAGS', 'TEA_CAFE', 'PAAN_CIGARETTE', 'GENERAL',
+    'BAGS', 'TEA_CAFE', 'PAAN_CIGARETTE', 'PAN_SHOP',
+    'IT_HARDWARE', 'ELECTRICAL', 'GENERAL',
   ];
   if (!industryType || !valid.includes(industryType)) {
     return reply.status(400).send({

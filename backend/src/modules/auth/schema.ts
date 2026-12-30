@@ -43,7 +43,7 @@ export const CreateStoreSchema = z.object({
     'APPAREL', 'FOOTWEAR', 'GROCERY', 'PHARMACY', 'ELECTRONICS',
     'HARDWARE', 'OPTICAL', 'KITCHENWARE', 'STATIONERY', 'TOYS',
     'GIFT', 'BAKERY', 'PAINT', 'FURNITURE', 'JEWELRY', 'BAGS',
-    'TEA_CAFE', 'PAAN_CIGARETTE', 'GENERAL',
+    'TEA_CAFE', 'PAAN_CIGARETTE', 'PAN_SHOP', 'IT_HARDWARE', 'ELECTRICAL', 'GENERAL',
   ] as const).default('GENERAL'),
   phone:             z.string().optional(),
   gstin:             z.string().max(20).optional(),
@@ -107,7 +107,7 @@ export const SignupSchema = z.object({
     'OPTICAL','BAKERY','HARDWARE','ELECTRONICS',
     'ELECTRICAL','JEWELRY','FURNITURE','PAINT',
     'STATIONERY','GIFT','KITCHENWARE','TOYS',
-    'TEA_CAFE','BAGS','GENERAL',
+    'TEA_CAFE','BAGS','PAN_SHOP','IT_HARDWARE','GENERAL',
   ]),
 });
 

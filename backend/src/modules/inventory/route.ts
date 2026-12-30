@@ -26,6 +26,10 @@ export default async function inventoryRoutes(app: FastifyInstance) {
 
   // Purchases
   app.post('/:storeId/purchases/scan-bill',            { preHandler: pre }, handler.scanVendorBill);
+  app.get( '/:storeId/purchases/scan-bill',            { preHandler: pre }, handler.listBillScans);
+  app.get( '/:storeId/purchases/scan-bill/:jobId',     { preHandler: pre }, handler.getBillScan);
+  app.delete('/:storeId/purchases/scan-bill/:jobId',   { preHandler: pre }, handler.cancelBillScan);
+  app.post('/:storeId/purchases/scan-bill/:jobId/retry', { preHandler: pre }, handler.retryBillScan);
   app.post('/:storeId/purchases',                      { preHandler: pre }, handler.createPurchase);
   app.get( '/:storeId/purchases',                      { preHandler: pre }, handler.getPurchaseHistory);
   app.get( '/:storeId/purchases/:purchaseId',          { preHandler: pre }, handler.getPurchaseDetail);

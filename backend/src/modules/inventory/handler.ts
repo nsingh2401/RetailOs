@@ -2,7 +2,6 @@ import { FastifyRequest, FastifyReply } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { cacheGet, cacheSet, cacheDelete } from '../../lib/redis';
-import { searchProducts as tsSearchProducts } from '../../lib/typesense';
 import {
   StockAdjustmentSchema,
   CreatePurchaseSchema,
@@ -446,186 +445,8 @@ export async function getMovementHistory(
 
 // ── Purchase handlers ──────────────────────────────────────────
 
-// POST /:storeId/purchases/scan-bill
-// Accepts a multipart vendor bill image → LLaVA OCR → per-item
-// product match → returns structured bill + matched products.
-export async function scanVendorBill(
-  request: FastifyRequest<{ Params: { storeId: string } }>,
-  reply:   FastifyReply,
-) {
-  const storeId       = request.storeId;
-  const MOONDREAM_URL = process.env.MOONDREAM_SERVER_URL ?? 'http://localhost:8001';
-
-  // ── 1. Read uploaded image ──────────────────────────────────
-  const data = await (request as any).file();
-  if (!data) {
-    return reply.status(400).send({
-      success: false,
-      error: { code: 'VALIDATION_ERROR', message: 'Image file required', statusCode: 400 },
-    });
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of data.file) chunks.push(chunk);
-  const fileBuffer = Buffer.concat(chunks);
-
-  if (fileBuffer.length === 0) {
-    return reply.status(400).send({
-      success: false,
-      error: { code: 'VALIDATION_ERROR', message: 'Empty file received', statusCode: 400 },
-    });
-  }
-
-  // ── 2. Send to OCR service (Tesseract + Qwen 2.5 7B) ──────────
-  let billData: Record<string, unknown>;
-  try {
-    const formData = new FormData();
-    const blob     = new Blob([fileBuffer], { type: data.mimetype ?? 'image/jpeg' });
-    formData.append('file', blob, data.filename ?? 'bill.jpg');
-
-    const resp = await fetch(`${MOONDREAM_URL}/extract-bill-ocr`, {
-      method: 'POST',
-      body:   formData,
-      signal: AbortSignal.timeout(300_000),
-    });
-
-    if (!resp.ok) {
-      const errText = await resp.text().catch(() => '');
-      throw new Error(`OCR service HTTP ${resp.status}: ${errText.slice(0, 200)}`);
-    }
-
-    // /extract-bill-ocr returns { success: bool, data: {...}, raw_ocr: string }
-    const envelope = (await resp.json()) as Record<string, unknown>;
-    if (!envelope['success']) {
-      const err = (envelope['_error'] ?? envelope['_parse_error'] ?? 'OCR failed') as string;
-      throw new Error(`OCR parse failed: ${err}`);
-    }
-    billData = (envelope['data'] as Record<string, unknown>) ?? {};
-  } catch (err: unknown) {
-    request.log.warn({ err }, 'LLaVA bill scan failed');
-    return reply.status(503).send({
-      success: false,
-      error: {
-        code:       'AI_SERVICE_UNAVAILABLE',
-        message:    'AI bill scan service is offline. Run scripts/ai/start_ai_server.bat first.',
-        statusCode: 503,
-      },
-    });
-  }
-
-  // ── 3. Per-item product matching ────────────────────────────
-  const rawItems = (billData['items'] as unknown[]) ?? [];
-
-  const enrichedItems = await Promise.all(
-    rawItems.map(async (rawItem: unknown) => {
-      const item   = rawItem as Record<string, unknown>;
-      const name   = String(item['name'] ?? '').trim();
-      let matchedProduct: object | null = null;
-
-      if (name.length >= 2) {
-        try {
-          // Try Typesense first (fast fuzzy search)
-          const hits = await tsSearchProducts(storeId, name, 3);
-
-          if (hits.length > 0) {
-            const topHit = (hits[0] as any);
-            // Typesense text_match is a score; threshold ~0.7 means first hit
-            const doc = topHit.document as Record<string, unknown>;
-
-            // Get current stock for the variant
-            const variant = await prisma.productVariant.findFirst({
-              where:  { productId: doc['productId'] as string, isActive: true },
-              select: { variantId: true },
-            });
-            const inv = variant
-              ? await prisma.inventory.findFirst({
-                  where:  { variantId: variant.variantId, storeId },
-                  select: { quantity: true },
-                })
-              : null;
-
-            matchedProduct = {
-              productId:       doc['productId'],
-              variantId:       variant?.variantId ?? null,
-              name:            doc['name'],
-              internalSku:     doc['internalSku'],
-              sellingPrice:    doc['sellingPrice'],
-              existingStock:   inv ? Number(inv.quantity) : 0,
-              matchConfidence: Number((topHit.text_match_info?.score ?? 0.8)),
-            };
-          }
-        } catch {
-          // Typesense unavailable — fallback to Prisma ILIKE
-          try {
-            const prod = await (prisma as any).product.findFirst({
-              where: {
-                storeId,
-                name:     { contains: name, mode: 'insensitive' },
-                isActive: true,
-              },
-              include: {
-                variants: {
-                  where:  { isActive: true },
-                  take:   1,
-                  select: { variantId: true },
-                },
-              },
-            });
-            if (prod) {
-              const variantId = prod.variants[0]?.variantId ?? null;
-              const inv = variantId
-                ? await prisma.inventory.findFirst({
-                    where:  { variantId, storeId },
-                    select: { quantity: true },
-                  })
-                : null;
-              matchedProduct = {
-                productId:       prod.productId,
-                variantId,
-                name:            prod.name,
-                internalSku:     prod.internalSku,
-                sellingPrice:    Number(prod.sellingPrice),
-                existingStock:   inv ? Number(inv.quantity) : 0,
-                matchConfidence: 0.75,
-              };
-            }
-          } catch {
-            // Match failed — return null, user will create manually
-          }
-        }
-      }
-
-      return {
-        name:         name,
-        quantity:     Number(item['quantity'] ?? 1),
-        unit:         String(item['unit']     ?? 'PCS'),
-        rate:         Number(item['rate']     ?? 0),
-        amount:       Number(item['amount']   ?? 0),
-        batchNumber:  (item['batch_number']   as string | null) ?? null,
-        expiryDate:   (item['expiry_date']    as string | null) ?? null,
-        factoryCode:  (item['factory_code']   as string | null) ?? null,
-        gstRate:      item['gst_rate']  != null ? Number(item['gst_rate'])  : null,
-        hsnCode:      (item['hsn_code']       as string | null) ?? null,
-        matchedProduct,
-      };
-    }),
-  );
-
-  // ── 4. Return enriched bill ──────────────────────────────────
-  return reply.send({
-    success: true,
-    data: {
-      vendorName:  String(billData['vendor_name']  ?? ''),
-      vendorGstin: billData['vendor_gstin'] != null
-                     ? String(billData['vendor_gstin']) : null,
-      billDate:    String(billData['bill_date']     ?? ''),
-      billNumber:  String(billData['bill_number']   ?? ''),
-      totalAmount: Number(billData['total_amount']  ?? 0),
-      gstTotal:    billData['gst_total'] != null
-                     ? Number(billData['gst_total']) : null,
-      items:       enrichedItems,
-    },
-  });
-}
+// Vendor bill scan (background job queue) lives in ./billScan
+export { scanVendorBill, getBillScan, listBillScans, cancelBillScan, retryBillScan } from './billScan';
 
 // POST /:storeId/purchases
 export async function createPurchase(
@@ -643,9 +464,16 @@ export async function createPurchase(
 
   const parsed = CreatePurchaseSchema.safeParse(request.body);
   if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    const field = first?.path.join('.');
     return reply.status(400).send({
       success: false,
-      error: { code: 'VALIDATION_ERROR', message: parsed.error.message, statusCode: 400, details: parsed.error.issues },
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: first ? `${field ? field + ': ' : ''}${first.message}` : 'Invalid purchase data',
+        statusCode: 400,
+        details: parsed.error.issues,
+      },
     });
   }
   const body = parsed.data;
@@ -690,11 +518,27 @@ export async function createPurchase(
         let batchId: string | undefined;
         if (item.batchNumber) {
           const expiryDate = item.expiryDate ? new Date(item.expiryDate) : undefined;
-          const existingBatch = expiryDate
+
+          // Same batch number already exists for this variant: reuse it only if
+          // the expiry matches (or none was given); otherwise tell the user why.
+          const sameNumber = await tx.batch.findUnique({
+            where: {
+              storeId_variantId_batchNumber: { storeId, variantId: item.variantId, batchNumber: item.batchNumber },
+            },
+          });
+          if (sameNumber) {
+            const existingExpiry = sameNumber.expiryDate?.toISOString().substring(0, 10) ?? null;
+            const newExpiry      = item.expiryDate ?? null;
+            if (sameNumber.isExpired || (newExpiry && newExpiry !== existingExpiry)) {
+              throw new DuplicateBatchError(item.batchNumber, existingExpiry, sameNumber.isExpired);
+            }
+          }
+
+          const existingBatch = sameNumber ?? (expiryDate
             ? await tx.batch.findFirst({
                 where: { variantId: item.variantId, storeId, expiryDate, isExpired: false },
               })
-            : null;
+            : null);
           if (existingBatch) {
             const updated = await tx.batch.update({
               where: { batchId: existingBatch.batchId },
@@ -728,6 +572,8 @@ export async function createPurchase(
             quantity:   item.quantity,
             unitCost:   item.unitCost,
             totalCost:  item.quantity * item.unitCost,
+            batchNumber: item.batchNumber ?? null,
+            factoryCode: item.factoryCode ?? null,
           },
         });
         createdItems.push(entryItem);
@@ -764,6 +610,12 @@ export async function createPurchase(
 
     return reply.status(201).send({ success: true, data: result });
   } catch (err: any) {
+    if (err instanceof DuplicateBatchError) {
+      return reply.status(409).send({
+        success: false,
+        error: { code: 'DUPLICATE_BATCH', message: err.message, statusCode: 409 },
+      });
+    }
     if (err.code === 'P2002') {
       return reply.status(409).send({
         success: false,
@@ -771,6 +623,21 @@ export async function createPurchase(
       });
     }
     throw err;
+  }
+}
+
+// Thrown inside the purchase transaction when a batch number is reused with a different expiry
+class DuplicateBatchError extends Error {
+  constructor(batchNumber: string, existingExpiry: string | null, expired: boolean) {
+    const shown = existingExpiry
+      ? `${existingExpiry.substring(8, 10)}-${existingExpiry.substring(5, 7)}-${existingExpiry.substring(0, 4)}`
+      : null;
+    super(
+      shown
+        ? `Batch ${batchNumber} already exists for this product with expiry ${shown}${expired ? ' (expired)' : ''}. ` +
+          'Use that expiry or a different batch number.'
+        : `Batch ${batchNumber} already exists for this product. Use a different batch number.`,
+    );
   }
 }
 

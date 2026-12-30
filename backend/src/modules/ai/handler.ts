@@ -7,7 +7,7 @@ const VALID_INDUSTRY_TYPES = new Set([
   'GROCERY', 'PHARMACY', 'APPAREL', 'FOOTWEAR', 'OPTICAL', 'BAKERY',
   'HARDWARE', 'ELECTRONICS', 'ELECTRICAL', 'JEWELRY', 'FURNITURE',
   'PAINT', 'STATIONERY', 'GIFT', 'KITCHENWARE', 'TOYS', 'TEA_CAFE',
-  'BAGS', 'GENERAL',
+  'BAGS', 'PAN_SHOP', 'IT_HARDWARE', 'GENERAL',
 ]);
 
 // ── POST /v1/ai/identify-product ──────────────────────────────

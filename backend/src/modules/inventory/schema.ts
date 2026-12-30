@@ -12,18 +12,31 @@ export const StockAdjustmentSchema = z.object({
 
 // ── Purchase ───────────────────────────────────────────────────
 
+const UnitOfMeasureEnum = z.enum(['PCS', 'KG', 'GM', 'LTR', 'ML', 'MTR', 'BOX', 'PAIR', 'DOZEN', 'SQFT', 'PACK']);
+
+// YYYY-MM-DD that is a real calendar date (rejects 2026-02-31, 'garbage')
+const calendarDate = z.string().refine((s) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const d = new Date(`${s}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
+}, { message: 'Must be a valid date in YYYY-MM-DD format' });
+
 const PurchaseItemSchema = z.object({
   variantId:         z.string().uuid(),
   quantity:          z.number().positive(),
   unitCost:          z.number().nonnegative(),
-  batchNumber:       z.string().optional(),
-  manufacturingDate: z.string().optional(),
-  expiryDate:        z.string().optional(),
+  batchNumber:       z.string().max(100).optional(),
+  factoryCode:       z.string().max(100).optional(),
+  // Informational: purchase_entry_items has no unit column
+  unit:              UnitOfMeasureEnum.optional(),
+  manufacturingDate: calendarDate.optional(),
+  expiryDate:        calendarDate.optional(),
 });
 
 export const CreatePurchaseSchema = z.object({
   supplierName:  z.string().max(200).optional(),
-  vendorGstin:   z.string().max(15).optional(),
+  vendorGstin:   z.string().max(15, 'GSTIN must be at most 15 characters').optional(),
   brandId:       z.string().uuid().optional(),
   invoiceNumber: z.string().optional(),
   purchaseDate:  z.string().default(() => new Date().toISOString().split('T')[0]),

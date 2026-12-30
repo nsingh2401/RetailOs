@@ -66,8 +66,7 @@ async function seedIndustryConfigs() {
       defaultPricingType:    'MRP',
       allowedPricingTypes:   ['MRP'],
       defaultUnit:           'PCS',
-      allowedUnits:          ['PCS','BOX','BOTTLE',
-                              'STRIP','VIAL'],
+      allowedUnits:          ['PCS','BOX','PACK','ML'],
       variantAttributes: [
         { name:'strength',  label:'Strength / Dosage',
           type:'text',      required:false,
@@ -106,7 +105,7 @@ async function seedIndustryConfigs() {
       defaultPricingType:    'FIXED',
       allowedPricingTypes:   ['FIXED','MRP'],
       defaultUnit:           'PCS',
-      allowedUnits:          ['PCS','PAIR','SET','DOZEN'],
+      allowedUnits:          ['PCS','PAIR','DOZEN'],
       variantAttributes: [
         { name:'size',   label:'Size',
           type:'select', required:true,
@@ -266,7 +265,7 @@ async function seedIndustryConfigs() {
       defaultPricingType:    'MRP',
       allowedPricingTypes:   ['FIXED','MRP'],
       defaultUnit:           'PCS',
-      allowedUnits:          ['PCS','BOX','SET'],
+      allowedUnits:          ['PCS','BOX'],
       variantAttributes: [
         { name:'color',           label:'Color / Finish',
           type:'text',            required:false,
@@ -297,8 +296,7 @@ async function seedIndustryConfigs() {
       defaultPricingType:    'FIXED',
       allowedPricingTypes:   ['FIXED','WEIGHT','LOOSE'],
       defaultUnit:           'PCS',
-      allowedUnits:          ['PCS','MTR','BOX','ROLL',
-                              'PACK','SET','COIL'],
+      allowedUnits:          ['PCS','MTR','BOX','PACK'],
       variantAttributes: [
         { name:'wire_gauge',      label:'Wire Gauge',
           type:'text',            required:false,
@@ -383,7 +381,7 @@ async function seedIndustryConfigs() {
       defaultPricingType:    'FIXED',
       allowedPricingTypes:   ['FIXED','NEGOTIABLE'],
       defaultUnit:           'PCS',
-      allowedUnits:          ['PCS','SET'],
+      allowedUnits:          ['PCS'],
       variantAttributes: [
         { name:'material',   label:'Material',
           type:'select',     required:false,
@@ -421,7 +419,7 @@ async function seedIndustryConfigs() {
       defaultPricingType:    'FIXED',
       allowedPricingTypes:   ['FIXED','WEIGHT'],
       defaultUnit:           'LTR',
-      allowedUnits:          ['LTR','KG','TIN','BOX'],
+      allowedUnits:          ['LTR','KG','BOX'],
       variantAttributes: [
         { name:'volume',     label:'Volume / Size',
           type:'select',     required:false,
@@ -456,8 +454,7 @@ async function seedIndustryConfigs() {
       defaultPricingType:    'MRP',
       allowedPricingTypes:   ['FIXED','MRP'],
       defaultUnit:           'PCS',
-      allowedUnits:          ['PCS','BOX','DOZEN',
-                              'PACK','SET'],
+      allowedUnits:          ['PCS','BOX','DOZEN','PACK'],
       variantAttributes: [
         { name:'color', label:'Color',
           type:'text',  required:false },
@@ -487,7 +484,7 @@ async function seedIndustryConfigs() {
       defaultPricingType:    'FIXED',
       allowedPricingTypes:   ['FIXED','MRP','NEGOTIABLE'],
       defaultUnit:           'PCS',
-      allowedUnits:          ['PCS','SET','PAIR','BOX'],
+      allowedUnits:          ['PCS','PAIR','BOX'],
       variantAttributes: [
         { name:'material', label:'Material',
           type:'text',     required:false,
@@ -516,7 +513,7 @@ async function seedIndustryConfigs() {
       defaultPricingType:    'FIXED',
       allowedPricingTypes:   ['FIXED','MRP'],
       defaultUnit:           'PCS',
-      allowedUnits:          ['PCS','SET','DOZEN'],
+      allowedUnits:          ['PCS','KG','GM','DOZEN'],
       variantAttributes: [
         { name:'material', label:'Material',
           type:'select',   required:false,
@@ -542,7 +539,7 @@ async function seedIndustryConfigs() {
       defaultPricingType:    'MRP',
       allowedPricingTypes:   ['FIXED','MRP'],
       defaultUnit:           'PCS',
-      allowedUnits:          ['PCS','SET','BOX'],
+      allowedUnits:          ['PCS','BOX'],
       variantAttributes: [
         { name:'age_group', label:'Age Group',
           type:'select',    required:false,
@@ -598,7 +595,7 @@ async function seedIndustryConfigs() {
       defaultPricingType:    'FIXED',
       allowedPricingTypes:   ['FIXED','MRP'],
       defaultUnit:           'PCS',
-      allowedUnits:          ['PCS','SET'],
+      allowedUnits:          ['PCS'],
       variantAttributes: [
         { name:'size',     label:'Size',
           type:'select',   required:false,
@@ -643,7 +640,7 @@ async function seedIndustryConfigs() {
       defaultPricingType:    'FIXED',
       allowedPricingTypes:   ['FIXED', 'MRP', 'NEGOTIABLE'],
       defaultUnit:           'PCS',
-      allowedUnits:          ['PCS', 'PACK', 'BOX', 'SET'],
+      allowedUnits:          ['PCS', 'PACK', 'BOX'],
       variantAttributes: [
         { name: 'brand',         label: 'Brand',
           type: 'text',          required: false,
@@ -671,7 +668,7 @@ async function seedIndustryConfigs() {
       defaultUnit:           'PCS',
       allowedUnits:          ['PCS','KG','GM','LTR','ML',
                               'MTR','BOX','PAIR','DOZEN',
-                              'SQFT','PACK','SET','ROLL'],
+                              'SQFT','PACK'],
       variantAttributes: [
         { name:'variant', label:'Variant / Type',
           type:'text',    required:false },

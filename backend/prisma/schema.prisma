@@ -64,6 +64,7 @@ enum IndustryType {
   PAAN_CIGARETTE
   PAN_SHOP
   IT_HARDWARE
+  ELECTRICAL
   GENERAL
 
   @@map("industry_type")
